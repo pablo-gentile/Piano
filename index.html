@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Piano con Fran</title>
+<meta name="claude:search" content="Lecciones de piano para principiantes. La app muestra qué tecla tocar, escucha por el micrófono y suma estrellas. Incluye el Do central, cinco dedos y melodías clásicas.">
+<style>
+:root{--bg:#f7f4ee;--fg:#1d1b26;--card:#fff;--ac:#6b46e5;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15131d;--fg:#f1eef8;--card:#23202f;--ac:#a48bff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#15131d;--fg:#f1eef8;--card:#23202f;--ac:#a48bff;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px;text-align:center}
+button{font:inherit;padding:10px 14px;margin:4px;border:2px solid var(--ac);border-radius:12px;background:var(--card);color:var(--fg)}
+button.on{background:var(--ac);color:var(--bg)}
+#note{font-size:64px;font-weight:800;color:var(--ac)}
+#kb{position:relative;display:flex;height:160px;margin:12px 0;touch-action:manipulation}
+.w,.b{border:1px solid #333;border-radius:0 0 6px 6px;cursor:pointer}
+.w{flex:1;background:#fff;color:#222;display:flex;align-items:flex-end;justify-content:center;font-size:12px;padding-bottom:6px}
+.b{position:absolute;width:5.5%;height:60%;background:#222}
+.w.t,.b.t{background:#ffb703}
+</style></head><body><main>
+<h1>🎹 Piano con Fran</h1>
+<div id="menu"></div>
+<p id="tip"></p>
+<div id="note"></div>
+<div id="kb"></div>
+<p id="msg" aria-live="polite">Elegí una lección.</p>
+<button id="mic">🎤 Escuchar mi teclado</button>
+</main><script>
+const N=['Do','Do♯','Re','Re♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
+const K={C:60,D:62,E:64,F:65,G:67,A:69,B:71,g:55,d:75,c:72};
+const L=[
+['1. Encontrá el Do','El Do está justo a la izquierda del grupo de 2 teclas negras. Usá el pulgar derecho.','CCCC'],
+['2. Cinco dedos','Pulgar en Do, un dedo por tecla, hasta Sol.','CDEFGFEDC'],
+['3. Oda a la alegría','Beethoven. Tocá tranquilo, sin apuro.','EEFGGFEDCCDEEDD'],
+['4. Oda, parte 2','El final cambia: termina en Do.','EEFGGFEDCCDEDCC'],
+['5. Estrellita','El tema que Mozart usó para sus variaciones. El La va con el meñique estirado.','CCGGAAGFFEEDDC'],
+['6. Para Elisa','El comienzo más famoso de Beethoven. Ya sos grande para esto 😎',['d',75,'E',0]]
+];
+L[5][2]=[76,75,76,75,76,71,74,72,69];
+L.push(
+['7. La gruta (rock clásico)','Grieg. Empezá lento y después andá acelerando.',[69,71,72,74,76,72,76,75,71,75,74,70,74]],
+['8. El tema del Tetris','Una canción popular rusa que terminó siendo pura electrónica.',[76,71,72,74,72,71,69,69,72,76,74,72,71,72,74,76,72,69,69]],
+['9. Riff rockero','Original para vos. Tocalo con actitud 🤘',[64,64,67,64,69,67,64,64,64,67,69,71,69,67,64]],
+['10. Sinte ochentoso','Original. Probalo con un sonido de sintetizador.',[69,72,76,72,69,72,76,72,65,69,72,69,67,71,74,71]],
+['11. Pulso tecno','Original. Saltos de octava, bien parejitos.',[60,72,60,72,63,75,63,75,65,77,65,77,67,79,67,79]]
+);
+let les=null,i=0,errs=0;const stars={};
+const $=id=>document.getElementById(id);
+try{Object.assign(stars,JSON.parse(localStorage.getItem('stars')||'{}'))}catch(e){}
+function menu(){$('menu').innerHTML='';L.forEach((l,n)=>{const b=document.createElement('button');b.textContent=l[0]+' '+'⭐'.repeat(stars[n]||0);if(n===les)b.className='on';b.onclick=()=>start(n);$('menu').append(b)})}
+function notes(n){const s=L[n][2];return typeof s==='string'?[...s].map(c=>K[c]):s}
+const keys={};
+let w=0;for(let m=60;m<=79;m++){const black=N[m%12].includes('♯'),k=document.createElement('div');k.className=black?'b':'w';if(black)k.style.left=(w/12*100-2.75)+'%';else{k.textContent=N[m%12];w++}k.onpointerdown=()=>{beep(m);play(m)};keys[m]=k;$('kb').append(k)}
+let ac;
+function ctx(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}
+function beep(m){const c=ctx(),o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(.25,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.5);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.5)}
+function show(){Object.values(keys).forEach(k=>k.classList.remove('t'));if(les===null)return;const s=notes(les);if(i<s.length){keys[s[i]].classList.add('t');$('note').textContent=N[s[i]%12];$('msg').textContent=(i+1)+' de '+s.length}}
+function start(n){les=n;i=0;errs=0;$('tip').textContent=L[n][1];menu();show()}
+function play(m){if(les===null)return;const s=notes(les);if(i>=s.length)return;
+if(m===s[i]){i++;if(i<s.length)show();else{const st=errs===0?3:errs<4?2:1;stars[les]=Math.max(stars[les]||0,st);try{localStorage.setItem('stars',JSON.stringify(stars))}catch(e){}menu();show();$('note').textContent='⭐'.repeat(st);$('msg').textContent='¡Muy bien, Fran! Probá la siguiente.'}}
+else{errs++;$('msg').textContent='Sonó '+N[m%12]+', buscá '+N[s[i]%12]}}
+function pitch(b,sr){let rms=0;for(const v of b)rms+=v*v;if(Math.sqrt(rms/b.length)<.01)return null;
+const min=Math.floor(sr/1000),max=Math.floor(sr/200),W=b.length-max,d=[];let sum=0,best=0;
+for(let t=1;t<=max;t++){let x=0;for(let j=0;j<W;j++){const y=b[j]-b[j+t];x+=y*y}sum+=x;d[t]=x*t/sum}
+for(let t=min;t<max;t++)if(d[t]<.15){while(d[t+1]<d[t])t++;best=t;break}
+if(!best)return null;const a=d[best-1],c=d[best],e=d[best+1]??c,shift=(a-e)/(2*(a-2*c+e))||0;
+return Math.round(69+12*Math.log2(sr/(best+shift)/440))}
+let on=false;
+$('mic').onclick=async()=>{if(on)return;try{const c=ctx();const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const an=c.createAnalyser();an.fftSize=2048;c.createMediaStreamSource(st).connect(an);const buf=new Float32Array(2048);on=true;$('mic').textContent='🎤 Escuchando…';$('mic').className='on';
+let last=null,count=0,fired=false,prev=0;
+setInterval(()=>{an.getFloatTimeDomainData(buf);let r=0;for(const v of buf)r+=v*v;r=Math.sqrt(r/buf.length);const m=pitch(buf,c.sampleRate);
+if(r>prev*1.6&&r>.02){fired=false;count=0}prev=r;
+if(m===null){last=null;count=0;fired=false;return}
+if(m!==last){last=m;count=1;fired=false}else count++;
+if(count>=3&&!fired){fired=true;play(m)}},40)}
+catch(e){$('msg').textContent='No pude usar el micrófono. Abrí el enlace en el navegador (no en la app) y dale permiso. Mientras, podés tocar en la pantalla.'}};
+menu();
+</script></body></html>
