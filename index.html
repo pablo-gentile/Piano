@@ -51,26 +51,27 @@ function menu(){$('menu').innerHTML='';L.forEach((l,n)=>{const b=document.create
 function notes(n){const s=L[n][2];return typeof s==='string'?[...s].map(c=>K[c]):s}
 const keys={};
 let w=0;for(let m=60;m<=79;m++){const black=N[m%12].includes('♯'),k=document.createElement('div');k.className=black?'b':'w';if(black)k.style.left=(w/12*100-2.75)+'%';else{k.textContent=N[m%12];w++}k.onpointerdown=()=>{beep(m);play(m)};keys[m]=k;$('kb').append(k)}
-let ac;
+let ac,mute=0;
 function ctx(){ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}
-function beep(m){const c=ctx(),o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(.25,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.5);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.5)}
+function beep(m){mute=Date.now()+700;const c=ctx(),o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(.25,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.5);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.5)}
 function show(){Object.values(keys).forEach(k=>k.classList.remove('t'));if(les===null)return;const s=notes(les);if(i<s.length){keys[s[i]].classList.add('t');$('note').textContent=N[s[i]%12];$('msg').textContent=(i+1)+' de '+s.length}}
 function start(n){les=n;i=0;errs=0;$('tip').textContent=L[n][1];menu();show()}
 function play(m){if(les===null)return;const s=notes(les);if(i>=s.length)return;
 if(m===s[i]){i++;if(i<s.length)show();else{const st=errs===0?3:errs<4?2:1;stars[les]=Math.max(stars[les]||0,st);try{localStorage.setItem('stars',JSON.stringify(stars))}catch(e){}menu();show();$('note').textContent='⭐'.repeat(st);$('msg').textContent='¡Muy bien, Fran! Probá la siguiente.'}}
 else{errs++;$('msg').textContent='Sonó '+N[m%12]+', buscá '+N[s[i]%12]}}
-function pitch(b,sr){let rms=0;for(const v of b)rms+=v*v;if(Math.sqrt(rms/b.length)<.01)return null;
+function pitch(b,sr){let rms=0;for(const v of b)rms+=v*v;if(Math.sqrt(rms/b.length)<.005)return null;
 const min=Math.floor(sr/1000),max=Math.floor(sr/200),W=b.length-max,d=[];let sum=0,best=0;
 for(let t=1;t<=max;t++){let x=0;for(let j=0;j<W;j++){const y=b[j]-b[j+t];x+=y*y}sum+=x;d[t]=x*t/sum}
 for(let t=min;t<max;t++)if(d[t]<.15){while(d[t+1]<d[t])t++;best=t;break}
 if(!best)return null;const a=d[best-1],c=d[best],e=d[best+1]??c,shift=(a-e)/(2*(a-2*c+e))||0;
 return Math.round(69+12*Math.log2(sr/(best+shift)/440))}
 let on=false;
-$('mic').onclick=async()=>{if(on)return;try{const c=ctx();const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const an=c.createAnalyser();an.fftSize=2048;c.createMediaStreamSource(st).connect(an);const buf=new Float32Array(2048);on=true;$('mic').textContent='🎤 Escuchando…';$('mic').className='on';
+$('mic').onclick=async()=>{if(on)return;try{const c=ctx();const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});await c.resume();const an=c.createAnalyser();an.fftSize=2048;c.createMediaStreamSource(st).connect(an);const buf=new Float32Array(2048);on=true;$('mic').textContent='🎤 Escuchando…';$('mic').className='on';
 let last=null,count=0,fired=false,prev=0;
-setInterval(()=>{an.getFloatTimeDomainData(buf);let r=0;for(const v of buf)r+=v*v;r=Math.sqrt(r/buf.length);const m=pitch(buf,c.sampleRate);
-if(r>prev*1.6&&r>.02){fired=false;count=0}prev=r;
+setInterval(()=>{if(Date.now()<mute)return;if(c.state!=='running')c.resume();an.getFloatTimeDomainData(buf);let r=0;for(const v of buf)r+=v*v;r=Math.sqrt(r/buf.length);const m=pitch(buf,c.sampleRate);
+if(r>prev*1.3&&r>.015){fired=false;count=0}prev=r;
 if(m===null){last=null;count=0;fired=false;return}
+$('mic').textContent='🎤 Oigo: '+N[m%12];
 if(m!==last){last=m;count=1;fired=false}else count++;
 if(count>=3&&!fired){fired=true;play(m)}},40)}
 catch(e){$('msg').textContent='No pude usar el micrófono. Abrí el enlace en el navegador (no en la app) y dale permiso. Mientras, podés tocar en la pantalla.'}};
